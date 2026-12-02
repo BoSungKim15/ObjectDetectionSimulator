@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/ODS.Client/ODS.Client.csproj" />
+  <Project Path="src/ODS.Core/ODS.Core.csproj" />
+  <Project Path="src/ODS.DeviceEmulator/ODS.DeviceEmulator.csproj" />
+  <Project Path="tests/ODS.Core.Tests/ODS.Core.Tests.csproj" />
+</Solution>
