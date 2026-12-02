@@ -298,15 +298,21 @@
                                           Height="{Binding Bbox.H, Converter={StaticResource Scale}, ConverterParameter=900}">
                                         <Border x:Name="Box" BorderThickness="4" BorderBrush="#4FC3F7" />
 
-                                        <!-- 라벨은 박스 안쪽 좌상단: 화면 가장자리에서도 잘리지 않음 -->
-                                        <Border x:Name="Tag" Background="#4FC3F7"
-                                                HorizontalAlignment="Left" VerticalAlignment="Top" Padding="6,1">
-                                            <TextBlock Foreground="Black" FontSize="22" FontWeight="SemiBold">
-                                                <Run Text="{Binding ClassName, Mode=OneWay}" />
-                                                <Run Text="{Binding Confidence, Mode=OneWay, StringFormat=F2}" />
-                                                <Run Text="{Binding TrackId, Mode=OneWay, StringFormat='#{0}'}" />
-                                            </TextBlock>
-                                        </Border>
+                                        <!--
+                                            라벨은 박스 위쪽 바깥에 표시한다.
+                                            크기 0인 Canvas 안에 두면 박스 폭의 제약을 받지 않아 글자가 잘리지 않고,
+                                            작은 객체(ball)도 라벨에 가려지지 않는다.
+                                        -->
+                                        <Canvas HorizontalAlignment="Left" VerticalAlignment="Top">
+                                            <Border x:Name="Tag" Canvas.Left="0" Canvas.Bottom="0"
+                                                    Background="#4FC3F7" Padding="6,1">
+                                                <TextBlock Foreground="Black" FontSize="22" FontWeight="SemiBold">
+                                                    <Run Text="{Binding ClassName, Mode=OneWay}" />
+                                                    <Run Text="{Binding Confidence, Mode=OneWay, StringFormat=F2}" />
+                                                    <Run Text="{Binding TrackId, Mode=OneWay, StringFormat='#{0}'}" />
+                                                </TextBlock>
+                                            </Border>
+                                        </Canvas>
                                     </Grid>
 
                                     <DataTemplate.Triggers>

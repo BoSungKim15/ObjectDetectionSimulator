@@ -38,6 +38,7 @@ public sealed class DeviceConnectionService : IDeviceConnectionService
     private volatile HelloAckPayload? _deviceInfo;
     private int _parseErrorCount;
     private int _reconnectCount;
+    private int _statusMismatchCount; // 수신 스레드에서만 접근
 
     // 재연결 성공 시 복원할 상태 (README 3.4)
     private volatile ConfigPayload? _desiredConfig;
@@ -272,6 +273,7 @@ public sealed class DeviceConnectionService : IDeviceConnectionService
         var client = await ConnectTcpAsync(host, port, token);
         var session = new ConnectionSession(client, token);
         Volatile.Write(ref _session, session);
+        _statusMismatchCount = 0;
 
         var receiveTask = session.ReceiveLoopAsync(body => HandleFrame(body));
         Task? heartbeatTask = null;
@@ -515,6 +517,7 @@ public sealed class DeviceConnectionService : IDeviceConnectionService
             case MessageTypes.Status:
                 if (TryGetPayload<StatusPayload>(envelope, out var status))
                 {
+                    ReconcileWithDeviceStatus(status);
                     StatusReceived?.Invoke(this, status);
                 }
 
@@ -533,6 +536,42 @@ public sealed class DeviceConnectionService : IDeviceConnectionService
                 // 하위 호환: 모르는 type은 경고만 남기고 무시 (README 3.5)
                 Log(LogLevel.Warning, $"알 수 없는 type 무시: {envelope.Type}");
                 break;
+        }
+    }
+
+    /// <summary>
+    /// 장치 STATUS와 클라이언트 상태(Idle/Streaming)가 다르면 장치 기준으로 맞춘다.
+    /// 예) 응답 지연으로 STOP의 ACK가 타임아웃났지만 장치는 실제로 멈춘 경우.
+    /// STATUS와 ACK의 송신 순서가 잠깐 엇갈릴 수 있으므로 2회 연속 불일치일 때만 동기화한다.
+    /// </summary>
+    private void ReconcileWithDeviceStatus(StatusPayload status)
+    {
+        var current = State;
+        if (current is not (ConnectionState.Idle or ConnectionState.Streaming))
+        {
+            return;
+        }
+
+        bool deviceStreaming = status.State == DeviceStates.Streaming;
+        bool clientStreaming = current == ConnectionState.Streaming;
+
+        if (deviceStreaming == clientStreaming)
+        {
+            _statusMismatchCount = 0;
+            return;
+        }
+
+        if (++_statusMismatchCount < 2)
+        {
+            return;
+        }
+
+        _statusMismatchCount = 0;
+        var next = deviceStreaming ? ConnectionState.Streaming : ConnectionState.Idle;
+        if (TrySetState(current, next))
+        {
+            _desiredStreaming = deviceStreaming;
+            Log(LogLevel.Warning, $"장치 상태({status.State})와 클라이언트 상태({current}) 불일치 → 장치 기준으로 동기화");
         }
     }
 
@@ -603,13 +642,13 @@ public sealed class DeviceConnectionService : IDeviceConnectionService
         StateChanged?.Invoke(this, next);
     }
 
-    private void TrySetState(ConnectionState expected, ConnectionState next)
+    private bool TrySetState(ConnectionState expected, ConnectionState next)
     {
         lock (_lock)
         {
             if (_state != expected)
             {
-                return;
+                return false;
             }
 
             _state = next;
@@ -617,6 +656,7 @@ public sealed class DeviceConnectionService : IDeviceConnectionService
 
         Log(LogLevel.Debug, $"상태 → {next}");
         StateChanged?.Invoke(this, next);
+        return true;
     }
 
     private void Log(LogLevel level, string message) =>

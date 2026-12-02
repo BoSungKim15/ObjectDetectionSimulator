@@ -10,6 +10,13 @@ public static class ProtocolInfo
     public const int DefaultPort = 5000;
 }
 
+/// <summary>STATUS.state 값.</summary>
+public static class DeviceStates
+{
+    public const string Idle = "IDLE";
+    public const string Streaming = "STREAMING";
+}
+
 /// <summary>ACK.error 및 ERROR.code에 쓰는 오류 코드.</summary>
 public static class ErrorCodes
 {

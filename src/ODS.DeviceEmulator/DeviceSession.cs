@@ -343,7 +343,7 @@ internal sealed class DeviceSession
                     continue;
                 }
 
-                var status = new StatusPayload(_streaming ? "STREAMING" : "IDLE", _config.Fps);
+                var status = new StatusPayload(_streaming ? DeviceStates.Streaming : DeviceStates.Idle, _config.Fps);
                 await SendFrameAsync(Envelope.Create(MessageTypes.Status, _seq.Next(), status), token);
             }
         }
