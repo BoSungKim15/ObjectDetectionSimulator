@@ -1,24 +1,31 @@
-﻿using System.Text;
+using System.Collections.Specialized;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
 
-namespace ODS.Client
+namespace ODS.Client;
+
+/// <summary>
+/// 코드 비하인드에는 View 전용 동작(로그 자동 스크롤)만 둔다.
+/// 데이터와 명령은 모두 MainViewModel 바인딩으로 처리한다.
+/// </summary>
+public partial class MainWindow : Window
 {
-    /// <summary>
-    /// Interaction logic for MainWindow.xaml
-    /// </summary>
-    public partial class MainWindow : Window
+    public MainWindow()
     {
-        public MainWindow()
+        InitializeComponent();
+        ((INotifyCollectionChanged)LogList.Items).CollectionChanged += OnLogItemsChanged;
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        (DataContext as IDisposable)?.Dispose();
+        base.OnClosed(e);
+    }
+
+    private void OnLogItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Add && LogList.Items.Count > 0)
         {
-            InitializeComponent();
+            LogList.ScrollIntoView(LogList.Items[LogList.Items.Count - 1]);
         }
     }
 }
