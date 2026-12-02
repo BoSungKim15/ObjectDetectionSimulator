@@ -4,6 +4,8 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:ODS.Client.ViewModels"
+        xmlns:conv="clr-namespace:ODS.Client.Converters"
+        xmlns:core="clr-namespace:ODS.Core.Protocol;assembly=ODS.Core"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="Object Detection Device Simulator"
@@ -11,6 +13,8 @@
         WindowStartupLocation="CenterScreen">
 
     <Window.Resources>
+        <conv:ScaleConverter x:Key="Scale" />
+
         <Style TargetType="GroupBox">
             <Setter Property="Margin" Value="0,0,0,8" />
             <Setter Property="Padding" Value="6" />
@@ -251,12 +255,93 @@
                 <RowDefinition Height="200" MinHeight="100" />
             </Grid.RowDefinitions>
 
-            <!-- 라이브 뷰 (다음 단계에서 구현) -->
+            <!-- 라이브 뷰: 1600×900(16:9) 가상 캔버스를 Viewbox로 창 크기에 맞춤 -->
             <GroupBox Grid.Row="0" Header="라이브 뷰" Margin="0">
-                <Border Background="#202020">
-                    <TextBlock Text="라이브 뷰 영역 (다음 커밋에서 구현)" Foreground="#888"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
+                <Viewbox Stretch="Uniform">
+                    <Grid Width="1600" Height="900" Background="#1B1B1B" ClipToBounds="True">
+
+                        <!-- 격자 (화면을 4×4로 나눈 참고선) -->
+                        <Rectangle>
+                            <Rectangle.Fill>
+                                <DrawingBrush TileMode="Tile" Viewport="0,0,400,225" ViewportUnits="Absolute">
+                                    <DrawingBrush.Drawing>
+                                        <GeometryDrawing Geometry="M0,0 L400,0 400,225">
+                                            <GeometryDrawing.Pen>
+                                                <Pen Brush="#2E2E2E" Thickness="2" />
+                                            </GeometryDrawing.Pen>
+                                        </GeometryDrawing>
+                                    </DrawingBrush.Drawing>
+                                </DrawingBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+
+                        <!-- 감지 객체 -->
+                        <ItemsControl ItemsSource="{Binding CurrentObjects}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="Canvas.Left"
+                                            Value="{Binding Bbox.X, Converter={StaticResource Scale}, ConverterParameter=1600}" />
+                                    <Setter Property="Canvas.Top"
+                                            Value="{Binding Bbox.Y, Converter={StaticResource Scale}, ConverterParameter=900}" />
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type core:DetectedObject}">
+                                    <Grid Width="{Binding Bbox.W, Converter={StaticResource Scale}, ConverterParameter=1600}"
+                                          Height="{Binding Bbox.H, Converter={StaticResource Scale}, ConverterParameter=900}">
+                                        <Border x:Name="Box" BorderThickness="4" BorderBrush="#4FC3F7" />
+
+                                        <!-- 라벨은 박스 안쪽 좌상단: 화면 가장자리에서도 잘리지 않음 -->
+                                        <Border x:Name="Tag" Background="#4FC3F7"
+                                                HorizontalAlignment="Left" VerticalAlignment="Top" Padding="6,1">
+                                            <TextBlock Foreground="Black" FontSize="22" FontWeight="SemiBold">
+                                                <Run Text="{Binding ClassName, Mode=OneWay}" />
+                                                <Run Text="{Binding Confidence, Mode=OneWay, StringFormat=F2}" />
+                                                <Run Text="{Binding TrackId, Mode=OneWay, StringFormat='#{0}'}" />
+                                            </TextBlock>
+                                        </Border>
+                                    </Grid>
+
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding ClassName}" Value="ball">
+                                            <Setter TargetName="Box" Property="BorderBrush" Value="#FFB300" />
+                                            <Setter TargetName="Tag" Property="Background" Value="#FFB300" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- 좌상단 정보 -->
+                        <TextBlock Margin="16,10" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                   Foreground="#AAAAAA" FontSize="24" FontFamily="Consolas">
+                            <Run Text="frame" /> <Run Text="{Binding LastFrameId, Mode=OneWay}" />
+                            <Run Text=" · " /><Run Text="{Binding ReceivedFps, Mode=OneWay, StringFormat=F0}" /><Run Text=" fps · " />
+                            <Run Text="{Binding CurrentObjects.Count, Mode=OneWay}" /><Run Text=" objects" />
+                        </TextBlock>
+
+                        <!-- 스트리밍이 아닐 때 안내 -->
+                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="#777" FontSize="40" Text="{Binding StateText}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding State}" Value="Streaming">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </Viewbox>
             </GroupBox>
 
             <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch" ResizeDirection="Rows" Background="Transparent" />
